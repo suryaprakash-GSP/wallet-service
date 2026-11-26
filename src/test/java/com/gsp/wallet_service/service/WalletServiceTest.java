@@ -15,8 +15,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class WalletServiceTest {
@@ -183,6 +182,7 @@ public class WalletServiceTest {
         verify(walletRepository).findById(1L);
 
     }
+
     @Test
     void withdraw_shouldThrowExceptionWhenAmountIsZero() {
         Wallet wallet = new Wallet();
@@ -210,4 +210,175 @@ public class WalletServiceTest {
         verify(walletRepository).findById(1L);
 
     }
+
+
+    @Test
+    void transfer_shouldRollbackWhenInsufficientBalance() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(1L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+        Wallet toWallet = new Wallet();
+        toWallet.setId(2L);
+        toWallet.setBalance(new BigDecimal("500"));
+        BigDecimal amount = new BigDecimal("1500");
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(toWallet));
+        assertThrows(IllegalArgumentException.class,
+                () -> walletService.transfer(1L, 2L, amount));
+        assertEquals(new BigDecimal("1000"), fromWallet.getBalance());
+        assertEquals(new BigDecimal("500"), toWallet.getBalance());
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+    }
+
+    @Test
+    public void transfer_shouldTransferAmountSuccessfully() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(1L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+
+        Wallet toWallet = new Wallet();
+        toWallet.setId(2L);
+        toWallet.setBalance(new BigDecimal("300"));
+
+        BigDecimal amount = new BigDecimal("600");
+
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(toWallet));
+
+        walletService.transfer(1L, 2L, amount);
+
+        assertEquals(new BigDecimal("400"), fromWallet.getBalance());
+        assertEquals(new BigDecimal("900"), toWallet.getBalance());
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+
+    }
+
+    @Test
+    public void transfer_shouldThrowExceptionWhenSourceAndDestinationAreSame() {
+
+
+        assertThrows(IllegalArgumentException.class,
+                () -> walletService.transfer(1L, 1L, new BigDecimal("100")));
+        verifyNoInteractions(walletRepository);
+    }
+
+    @Test
+    public void transfer_shouldThrowExceptionWhenSourceWalletNotFound() {
+        ;
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                WalletNotFoundException.class,
+                () -> walletService.transfer(1L, 2L, new BigDecimal("100"))
+        );
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository, never()).findByIdForUpdate(2L);
+
+    }
+
+
+    @Test
+    public void transfer_shouldThrowExceptionWhenDestinationWalletNotFound() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(1L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                WalletNotFoundException.class,
+                () -> walletService.transfer(1L, 2L, new BigDecimal("100"))
+        );
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+        assertEquals(new BigDecimal("1000"), fromWallet.getBalance());
+
+    }
+
+    @Test
+    public void transfer_shouldThrowExceptionWhenAmountIsZero() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(1L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+
+        Wallet toWallet = new Wallet();
+        toWallet.setId(2L);
+        toWallet.setBalance(new BigDecimal("300"));
+
+        BigDecimal amount = BigDecimal.ZERO;
+
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(toWallet));
+
+
+        assertThrows(IllegalArgumentException.class,
+                () -> walletService.transfer(1L, 2L, amount));
+
+        assertEquals(new BigDecimal("1000"), fromWallet.getBalance());
+        assertEquals(new BigDecimal("300"), toWallet.getBalance());
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+
+    }
+
+    @Test
+    public void transfer_shouldThrowExceptionWhenAmountIsNegative() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(1L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+
+        Wallet toWallet = new Wallet();
+        toWallet.setId(2L);
+        toWallet.setBalance(new BigDecimal("300"));
+
+        BigDecimal amount = new BigDecimal("-100");
+
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(toWallet));
+
+
+        assertThrows(IllegalArgumentException.class,
+                () -> walletService.transfer(1L, 2L, amount));
+
+        assertEquals(new BigDecimal("1000"), fromWallet.getBalance());
+        assertEquals(new BigDecimal("300"), toWallet.getBalance());
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+
+    }
+
+    @Test
+    public void transfer_shouldTransferAmountSuccessfullyInReverseDirection() {
+        Wallet fromWallet = new Wallet();
+        fromWallet.setId(2L);
+        fromWallet.setBalance(new BigDecimal("1000"));
+
+        Wallet toWallet = new Wallet();
+        toWallet.setId(1L);
+        toWallet.setBalance(new BigDecimal("300"));
+
+        BigDecimal amount = new BigDecimal("600");
+
+        when(walletRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(fromWallet));
+        when(walletRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(toWallet));
+
+        walletService.transfer(2L, 1L, amount);
+
+        assertEquals(new BigDecimal("400"), fromWallet.getBalance());
+        assertEquals(new BigDecimal("900"), toWallet.getBalance());
+
+        verify(walletRepository).findByIdForUpdate(1L);
+        verify(walletRepository).findByIdForUpdate(2L);
+
+
+    }
+
+
 }

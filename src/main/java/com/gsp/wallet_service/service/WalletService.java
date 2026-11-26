@@ -46,4 +46,36 @@ public class WalletService {
         wallet.debit(amount);
     }
 
+
+
+
+    @Transactional
+    public void transfer(Long fromWalletId,
+                         Long toWalletId,
+                         BigDecimal amount) {
+
+        if (fromWalletId.equals(toWalletId)) {
+            throw new IllegalArgumentException(
+                    "Source and destination wallets must be different"
+            );
+        }
+        Long firstWalletId = Math.min(fromWalletId, toWalletId);
+        Long secondWalletId = Math.max(fromWalletId, toWalletId);
+
+        Wallet firstWallet = walletRepository.findByIdForUpdate(firstWalletId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found with id:" + firstWalletId));
+
+        Wallet secondWallet = walletRepository.findByIdForUpdate(secondWalletId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found with id:" + secondWalletId));
+        Wallet fromWallet = fromWalletId.equals(firstWalletId)
+                ? firstWallet
+                : secondWallet;
+
+        Wallet toWallet = toWalletId.equals(firstWalletId)
+                ? firstWallet
+                : secondWallet;
+
+        fromWallet.debit(amount);
+        toWallet.credit(amount);
+    }
 }
