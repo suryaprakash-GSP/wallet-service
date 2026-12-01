@@ -3,10 +3,14 @@ package com.gsp.wallet_service.controller;
 import com.gsp.wallet_service.dto.WalletCreateRequest;
 import com.gsp.wallet_service.dto.WalletResponse;
 import com.gsp.wallet_service.dto.WalletTransactionRequest;
+import com.gsp.wallet_service.dto.WalletTransactionResponse;
 import com.gsp.wallet_service.entity.TransferRequest;
 import com.gsp.wallet_service.entity.Wallet;
 import com.gsp.wallet_service.service.WalletService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -61,6 +65,7 @@ public class WalletController {
         walletService.withdraw(id, request.getAmount());
         return ResponseEntity.noContent().build();
     }
+
     @PostMapping("/transfer")
     public ResponseEntity<String> transfer(
             @Valid @RequestBody TransferRequest request) {
@@ -72,6 +77,20 @@ public class WalletController {
         );
 
         return ResponseEntity.ok("Transfer successful");
+    }
+
+
+    @GetMapping("/{walletId}/transactions")
+    public ResponseEntity<Page<WalletTransactionResponse>> getTransactions(
+            @PathVariable Long walletId,
+            @PageableDefault(size=10) Pageable pageable
+    ) {
+        return ResponseEntity.ok(
+                walletService.getTransactions(
+                        walletId,
+                        pageable
+                )
+        );
     }
 
 }
